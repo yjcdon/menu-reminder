@@ -69,9 +69,9 @@ final class ReminderController: ObservableObject {
         refreshAndSchedule()
     }
 
-    /// 用户主动开始或继续时确认通知权限，授权完成后才起算。
-    func start(_ settings: ReminderSettings) async {
-        guard !requesting else { return }
+    /// 用户主动开始或继续时确认通知权限，成功启动本轮计时后返回 true。
+    func start(_ settings: ReminderSettings) async -> Bool {
+        guard !requesting else { return false }
         requesting = true
         defer { requesting = false }
         save(settings)
@@ -79,12 +79,12 @@ final class ReminderController: ObservableObject {
         do {
             guard try await center.requestAuthorization(options: [.alert, .sound]) else {
                 permissionDenied = true
-                return
+                return false
             }
             permissionDenied = false
         } catch {
             errorText = "申请通知权限失败，请重试。"
-            return
+            return false
         }
         cycle.start(at: Self.awakeTime)
         if activity == nil {
@@ -92,6 +92,7 @@ final class ReminderController: ObservableObject {
                                                             reason: "按设定的间隔发送提醒")
         }
         refreshAndSchedule()
+        return true
     }
 
     func pause() {

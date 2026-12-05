@@ -32,7 +32,10 @@ final class StatusBarController: NSObject, NSApplicationDelegate, NSPopoverDeleg
         }
         popover.delegate = self
         popover.behavior = .transient
-        let host = NSHostingController(rootView: ReminderPanel(controller: controller))
+        let panel = ReminderPanel(controller: controller) { [weak popover] in
+            popover?.performClose(nil)
+        }
+        let host = NSHostingController(rootView: panel)
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
     }
@@ -141,6 +144,7 @@ final class StatusBarController: NSObject, NSApplicationDelegate, NSPopoverDeleg
 
 struct ReminderPanel: View {
     @ObservedObject var controller: ReminderController
+    let closePanel: () -> Void
     @Environment(\.scenePhase) private var scenePhase
 
     private var settings: ReminderSettings? {
@@ -158,13 +162,17 @@ struct ReminderPanel: View {
         return settings
     }
 
-    /// 输入框回车与面板的默认按钮共用同一提交动作。
-    private func submit() {
-        guard let settings = submissionSettings else { return }
+    /// 回车确认有效设置后收起面板；开始或继续计时时先等待通知授权结果。
+    private func submit(closeAfterward: Bool) {
+        guard let settings, !controller.requesting else { return }
         if running {
-            controller.save(settings)
+            if settings != controller.cycle.settings { controller.save(settings) }
+            if closeAfterward { closePanel() }
         } else {
-            Task { await controller.start(settings) }
+            Task {
+                let started = await controller.start(settings)
+                if started && closeAfterward { closePanel() }
+            }
         }
     }
 
@@ -188,7 +196,7 @@ struct ReminderPanel: View {
                 }
             }
             .disabled(controller.requesting)
-            .onSubmit(submit)
+            .onSubmit { submit(closeAfterward: true) }
 
             if settings == nil {
                 Text("请输入正整数分钟和提醒内容。").font(.callout)
@@ -210,9 +218,11 @@ struct ReminderPanel: View {
                 if running {
                     Button("暂停") { controller.pause() }
                 }
-                Button(running ? "保存" : startTitle, action: submit)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(submissionSettings == nil)
+                Button(running ? "保存" : startTitle) {
+                    submit(closeAfterward: NSApp.currentEvent?.type == .keyDown)
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(submissionSettings == nil)
             }
         }
         .padding(16)
