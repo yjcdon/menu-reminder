@@ -126,10 +126,9 @@ final class StatusBarController: NSObject, NSApplicationDelegate, NSPopoverDeleg
         }
     }
 
-    /// 从访达再次打开应用时，显示同一个设置面板。
+    /// 系统重新打开应用时保持菜单栏模式，设置面板由闹钟按钮打开。
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !popover.isShown { showPanel() }
-        return false
+        false
     }
 
     private func showPanel() {
