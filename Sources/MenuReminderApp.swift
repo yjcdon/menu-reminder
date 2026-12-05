@@ -153,6 +153,22 @@ struct ReminderPanel: View {
         return false
     }
 
+    private var submissionSettings: ReminderSettings? {
+        guard let settings, !controller.requesting,
+              !running || settings != controller.cycle.settings else { return nil }
+        return settings
+    }
+
+    /// 输入框回车与面板的默认按钮共用同一提交动作。
+    private func submit() {
+        guard let settings = submissionSettings else { return }
+        if running {
+            controller.save(settings)
+        } else {
+            Task { await controller.start(settings) }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("提醒").font(.headline)
@@ -173,6 +189,7 @@ struct ReminderPanel: View {
                 }
             }
             .disabled(controller.requesting)
+            .onSubmit(submit)
 
             if settings == nil {
                 Text("请输入正整数分钟和提醒内容。").font(.callout)
@@ -194,18 +211,10 @@ struct ReminderPanel: View {
                 Spacer()
                 if running {
                     Button("暂停") { controller.pause() }
-                    Button("保存") {
-                        if let settings { controller.save(settings) }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(settings == nil || settings == controller.cycle.settings)
-                } else {
-                    Button(startTitle) {
-                        if let settings { Task { await controller.start(settings) } }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(settings == nil || controller.requesting)
                 }
+                Button(running ? "保存" : startTitle, action: submit)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(submissionSettings == nil)
             }
         }
         .padding(16)
