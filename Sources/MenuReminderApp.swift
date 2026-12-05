@@ -206,7 +206,6 @@ struct ReminderPanel: View {
             }
             Divider()
             HStack {
-                Button("退出") { NSApp.terminate(nil) }
                 Spacer()
                 if running {
                     Button("暂停") { controller.pause() }
